@@ -224,7 +224,7 @@ export async function resolveFalAuth(input: {
 }
 
 /**
- * Interactive `/login` -> `FAL` flow supporting both official methods:
+ * Shared `/login` and Pi Web flow for saving a FAL credential:
  * - Method 1: Environment variable name (`$VAR_NAME` stored in `auth.json`, no secret on disk)
  * - Method 2: Manual full key entry (escaped literal stored in `auth.json` with mode 0600)
  */
@@ -240,7 +240,8 @@ export async function runFalApiKeyLogin(interaction: ProviderAuthInteraction): P
 				description: "Specify an env var name (e.g. FAL_API_KEY) — no secret written to disk",
 			},
 			{
-				id: "manual",
+				// Pi Web auto-selects this ID before supplying the submitted key.
+				id: "api-key",
 				label: "Enter full API key manually",
 				description: "Store the full key in Pi's auth.json (mode 0600)",
 			},
@@ -266,14 +267,15 @@ export async function runFalApiKeyLogin(interaction: ProviderAuthInteraction): P
 
 	const rawKey = await interaction.prompt({
 		type: "secret",
-		message: "Enter full FAL API key",
+		message: "Enter full FAL API key or $VAR environment reference",
 	});
 	interaction.signal.throwIfAborted();
 	const key = rawKey.trim();
 	if (!key) {
 		throw new Error("FAL API key must not be empty.");
 	}
-	return { type: "api_key", key: encodeAuthStorageLiteral(key) };
+	const envVar = extractEnvRefFromStoredKey(key);
+	return { type: "api_key", key: envVar ? encodeAuthStorageEnvRef(envVar) : encodeAuthStorageLiteral(key) };
 }
 
 export async function inspectFalAuthStatus(input: {

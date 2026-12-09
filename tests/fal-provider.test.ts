@@ -105,6 +105,7 @@ const {
 } = await import("../provider.ts");
 const { createVirtualProfileController, isTransientRetryableError } = await import("../virtual-profiles.ts");
 const { normalizeContext } = await import(PI_AI_EXT_VIEW);
+const { ModelRuntime } = await import(PI_CODING_AGENT);
 const { resolveConfigValue } = await import(RESOLVE_CONFIG_VALUE);
 
 test("catalog parsing sets maxTokens = contextWindow = context_length and filters correctly", () => {
@@ -645,7 +646,7 @@ test("runFalApiKeyLogin supports both env var and manual full key methods", asyn
 	const manualCred = await runFalApiKeyLogin({
 		signal: new AbortController().signal,
 		async prompt(p) {
-			if (p.type === "select") return "manual";
+			if (p.type === "select") return "api-key";
 			return "!my$secret";
 		},
 		notify() {},
@@ -662,6 +663,77 @@ test("runFalApiKeyLogin supports both env var and manual full key methods", asyn
 			notify() {},
 		}),
 	);
+});
+
+test("Pi Web can save a FAL key or env reference and the runtime reports its auth status", async (t) => {
+	const env = {
+		...process.env,
+		FAL_API_KEY: "",
+		FAL_KEY: "",
+		FAL_TEST_CONFIG_KEY: "configured-key",
+		FAL_TEST_STORED_KEY: "stored-env-key",
+	};
+	t.mock.property(process, "env", env);
+	const agentDir = mkdtempSync(join(tmpdir(), "fal-web-auth-"));
+	t.after(() => rmSync(agentDir, { recursive: true, force: true }));
+	const authPath = join(agentDir, "auth.json");
+	writeFileSync(authPath, "{}");
+	const stateManager = new FalStateManager();
+	const { provider } = createFalProvider({ stateManager, initialModels: [], initialMetaById: {}, agentDir });
+	const runtime = await ModelRuntime.create({ authPath, modelsPath: null });
+	runtime.registerNativeProvider(provider);
+	const refresh = () => runtime.refresh({ allowNetwork: false });
+	const status = () => runtime.getProviderAuthStatus("fal");
+	const key = async () => (await runtime.getAuth("fal"))?.auth.apiKey;
+	await refresh();
+	assert.deepEqual(status(), { configured: false });
+
+	stateManager.setGlobalConfig({ apiKeyEnv: "FAL_TEST_CONFIG_KEY" });
+	env.FAL_API_KEY = "ambient-key";
+	await refresh();
+	assert.deepEqual(status(), { configured: true, source: "environment", label: "FAL_TEST_CONFIG_KEY" });
+	assert.equal(await key(), "configured-key");
+	stateManager.setGlobalConfig({});
+	await refresh();
+	assert.deepEqual(status(), { configured: true, source: "environment", label: "FAL_API_KEY" });
+	assert.equal(await key(), "ambient-key");
+
+	const login = runtime.getProvider("fal")?.auth.apiKey?.login;
+	assert.ok(login);
+	for (const [input, storedKey, resolvedKey] of [
+		[" !my$secret ", "$!my$$secret", "!my$secret"],
+		[" ${FAL_TEST_STORED_KEY} ", "$FAL_TEST_STORED_KEY", "stored-env-key"],
+	]) {
+		let promptedForSecret = false;
+		const credential = await login({
+			signal: new AbortController().signal,
+			notify() {},
+			async prompt(prompt) {
+				// Pi Web supplies one secret and only auto-selects these built-in option IDs.
+				if (prompt.type === "select") {
+					const option = prompt.options.find(({ id }) => id === "api-key" || id === "bearer-token");
+					assert.ok(option, "Pi Web cannot answer this FAL login selection");
+					return option.id;
+				}
+				assert.equal(prompt.type, "secret");
+				assert.equal(promptedForSecret, false);
+				promptedForSecret = true;
+				return input.trim();
+			},
+		});
+		assert.equal(promptedForSecret, true);
+		assert.deepEqual(credential, { type: "api_key", key: storedKey });
+		// Pi Web writes the returned credential to auth.json before refreshing the runtime.
+		writeFileSync(authPath, JSON.stringify({ fal: credential }));
+		await refresh();
+		assert.deepEqual(status(), { configured: true, source: "stored" });
+		assert.equal((await runtime.listCredentials()).find(({ providerId }) => providerId === "fal")?.type, "api_key");
+		assert.equal(await key(), resolvedKey);
+	}
+
+	env.FAL_TEST_STORED_KEY = "";
+	assert.equal(await runtime.checkAuth("fal"), undefined);
+	assert.equal(await key(), undefined);
 });
 
 test("resolveFalAuth enforces SSOT precedence with no silent fallback on unresolved entries", async () => {

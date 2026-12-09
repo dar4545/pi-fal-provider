@@ -19,8 +19,9 @@ pi -e ./pi-fal-provider
 
 - **Text and image prompts:** Works with text and image inputs whenever the selected model supports them. Pi's chat input currently supports text and images only, so audio prompts are not supported.
 - **API key management:** Configure your FAL key either by naming an environment variable (so no secret is written to disk) or by entering your full key manually into Pi's `auth.json`.
-  - Run `/login` and pick **FAL** to choose **Environment variable** (default checks `FAL_API_KEY`, then `FAL_KEY`) or **Enter full API key manually**.
-  - Or run `/fal api-key env <VAR_NAME>` to save an environment variable name in `fal-provider.json` (if you previously used `/login` for FAL, `auth.json` takes precedence until you run `/logout`).
+  - Run `/login` and pick **FAL** to choose **Environment variable** or **Enter full API key manually**. The manual field also accepts an explicit `$VAR_NAME` reference.
+  - In Pi Web, open **Model → + Provider → FAL** and enter the full key or `$VAR_NAME`. Pi Web saves the credential in `~/.pi/agent/auth.json`. A reference needs the variable in the Pi Web server's environment. Pi Web 0.18.0 can report a saved reference as configured even when its variable is unset.
+  - Or run `/fal api-key env <VAR_NAME>` to save an environment variable name in `fal-provider.json`. An `auth.json` credential takes precedence. With neither configured, Pi checks `FAL_API_KEY`, then `FAL_KEY`, in its own process environment.
 
 ## Configurable Options
 
