@@ -82,7 +82,7 @@ function readCliOverrides(pi: ExtensionAPI): {
 
 export default async function (pi: ExtensionAPI): Promise<void> {
 	pi.registerFlag("fal-model", {
-		description: "Override target FAL model ID (e.g. qwen/qwen4-35b-a3b)",
+		description: "Override target FAL model ID (e.g. anthropic/claude-opus-5.5)",
 		type: "string",
 	});
 	pi.registerFlag("fal-provider", {

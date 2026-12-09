@@ -5,7 +5,7 @@ export const FAL_PROVIDER_NAME = "FAL";
 export const FAL_BASE_URL = "https://fal.run/openrouter/router/openai/v1";
 export const FAL_DEFAULT_PROFILE_ID = "default";
 export const FAL_CONFIG_ENTRY_TYPE = "fal-provider-config";
-export const FAL_DEFAULT_MODEL_ID = "qwen/qwen4-35b-a3b";
+export const FAL_DEFAULT_MODEL_ID = "anthropic/claude-opus-5.5";
 
 export type FalReasoningEffort =
 	| "auto"

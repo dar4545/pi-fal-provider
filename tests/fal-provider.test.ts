@@ -874,12 +874,13 @@ test("catalog filtering excludes stealth/* by default and prioritizes default an
 			{ id: "zeta/paid-model", name: "Paid Model", context_length: 128000, endpoints: ["/api/v1/responses"] },
 			{ id: "google/gemini-4-argon", name: "Gemini 4 Argon", context_length: 1048576, endpoints: ["/api/v1/responses"] },
 			{ id: "qwen/qwen4-35b-a3b", name: "Qwen4 35B A3B", context_length: 1048576, endpoints: ["/api/v1/responses"] },
+			{ id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5", context_length: 1000000, endpoints: ["/api/v1/responses"] },
 		],
 	});
 	assert.equal(parsedDefault.models.some((m) => m.id === "stealth/tinsel-alpha"), false);
 	assert.deepEqual(
 		parsedDefault.models.map((m) => m.id),
-		["qwen/qwen4-35b-a3b", "google/gemini-4-argon", "zeta/paid-model", "some/model:free"],
+		["anthropic/claude-opus-5.5", "google/gemini-4-argon", "qwen/qwen4-35b-a3b", "zeta/paid-model", "some/model:free"],
 	);
 
 	const parsedWithStealth = parseCatalogResponse(
@@ -887,6 +888,7 @@ test("catalog filtering excludes stealth/* by default and prioritizes default an
 			data: [
 				{ id: "stealth/tinsel-alpha", name: "Tinsel Alpha", context_length: 200000, endpoints: ["/api/v1/responses"] },
 				{ id: "qwen/qwen4-35b-a3b", name: "Qwen4 35B A3B", context_length: 1048576, endpoints: ["/api/v1/responses"] },
+				{ id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5", context_length: 1000000, endpoints: ["/api/v1/responses"] },
 			],
 		},
 		{ includeStealthModels: true },
@@ -899,22 +901,23 @@ test("catalog filtering excludes stealth/* by default and prioritizes default an
 	const stateManager = new FalStateManager();
 	const stealthEntry = parsedWithStealth.models.find((m) => m.id === "stealth/tinsel-alpha")!;
 	const qwenEntry = parsedWithStealth.models.find((m) => m.id === "qwen/qwen4-35b-a3b")!;
+	const opusEntry = parsedWithStealth.models.find((m) => m.id === "anthropic/claude-opus-5.5")!;
 	const freeEntry = parsedDefault.models.find((m) => m.id === "some/model:free")!;
 	const handle = createFalProvider({
 		stateManager,
-		initialModels: [stealthEntry, freeEntry, qwenEntry],
+		initialModels: [stealthEntry, freeEntry, qwenEntry, opusEntry],
 		initialMetaById: {},
 	});
 	const listed = handle.provider.getModels();
 	assert.equal(listed.some((m) => m.id === "stealth/tinsel-alpha"), false);
-	assert.equal(listed[0]?.id, "qwen/qwen4-35b-a3b");
+	assert.equal(listed[0]?.id, "anthropic/claude-opus-5.5");
 	assert.equal(listed.at(-1)?.id, "some/model:free");
 
 	const customDefaultState = new FalStateManager();
 	customDefaultState.setGlobalConfig({ defaultModel: "some/model:free" });
 	const customHandle = createFalProvider({
 		stateManager: customDefaultState,
-		initialModels: [stealthEntry, freeEntry, qwenEntry],
+		initialModels: [stealthEntry, freeEntry, qwenEntry, opusEntry],
 		initialMetaById: {},
 	});
 	assert.equal(customHandle.provider.getModels()[0]?.id, "some/model:free");

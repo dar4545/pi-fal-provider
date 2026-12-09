@@ -20,6 +20,7 @@ const CURATED_PRIORITY_MODELS: readonly string[] = [
 	"anthropic/claude-sonnet-4.6",
 	"openai/gpt-5.2-codex",
 	"google/gemini-4-argon",
+	"qwen/qwen4-35b-a3b",
 ];
 
 export const DEFAULT_CATALOG_REFRESH_INTERVAL_MS = 4 * 60 * 60 * 1000;
@@ -552,6 +553,17 @@ export function synthesizeCustomModel(modelId: string, existingMeta?: FalModelMe
 
 export const FALLBACK_CATALOG_ENTRIES: ParsedCatalogResult = parseCatalogResponse({
 	data: [
+		{
+			id: "anthropic/claude-opus-5.5",
+			name: "Anthropic: Claude Opus 5.5",
+			context_length: 1000000,
+			top_provider: { context_length: 1000000, max_completion_tokens: 128000 },
+			architecture: { input_modalities: ["text", "image", "file"], output_modalities: ["text"] },
+			pricing: { prompt: "0.000004", completion: "0.00002", input_cache_read: "0.0000002", input_cache_write: "0.000005" },
+			supported_parameters: ["include_reasoning", "max_completion_tokens", "max_tokens", "reasoning", "reasoning_effort", "response_format", "stop", "structured_outputs", "tool_choice", "tools", "verbosity"],
+			endpoints: ["/api/v1/responses"],
+			reasoning: { mandatory: true, supported_efforts: ["max", "xhigh", "high", "medium", "low"], default_effort: "high" },
+		},
 		{
 			id: "qwen/qwen4-35b-a3b",
 			name: "Qwen: Qwen4 35B A3B",
